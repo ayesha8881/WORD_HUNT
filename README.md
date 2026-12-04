@@ -37,6 +37,13 @@ If you only want Solo mode without Node.js, you can still serve the folder with 
 python3 -m http.server 8000
 ```
 
+### Deploying to Vercel
+
+This repository includes `vercel.json`, `package.json`, and a serverless multiplayer API in `api/index.js`:
+
+1. Import the GitHub repository in Vercel and deploy with the default settings (no build command needed; root directory `.`).
+2. For reliable multi-instance **Compete with Friends** rooms in production on Vercel, connect **Upstash Redis** (from Vercel Marketplace → Storage) so `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`) are set in your project environment variables. Without Redis, the API falls back to warm-instance memory.
+
 Use the **Light** / **Dark** appearance controls in the header to switch themes. On first visit, Word Hunt follows your system appearance; a manual choice is saved in this browser.
 
 ## Rules & Scoring

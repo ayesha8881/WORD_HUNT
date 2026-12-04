@@ -128,6 +128,9 @@
   let activeRoom = null;
   let myPlayerId = null;
   let roomEventSource = null;
+  let roomPollIntervalId = null;
+  let roomPollInFlight = false;
+  let roomTransport = "sse"; // "sse" (Node server) | "poll" (Vercel serverless)
   let roomClockIntervalId = null;
   let serverClockOffset = 0; // serverNow - Date.now()
   let lastRenderedRoomKey = "";
@@ -589,22 +592,47 @@
   }
 
   async function checkMultiplayerBackend() {
-    try {
-      const res = await fetch("/api/health", { cache: "no-store" });
-      if (!res.ok) {
-        isMultiplayerAvailable = false;
-        return false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            isMultiplayerAvailable = true;
+            roomTransport = data.transport === "poll" ? "poll" : "sse";
+            if (typeof data.serverNow === "number") {
+              serverClockOffset = data.serverNow - Date.now();
+            }
+            return true;
+          }
+        }
+      } catch (_err) {
+        // Retry once briefly in case the server is restarting
       }
-      const data = await res.json();
-      isMultiplayerAvailable = Boolean(data && data.ok);
-      if (data && typeof data.serverNow === "number") {
-        serverClockOffset = data.serverNow - Date.now();
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
       }
-      return isMultiplayerAvailable;
-    } catch (_err) {
-      isMultiplayerAvailable = false;
-      return false;
     }
+    isMultiplayerAvailable = false;
+    return false;
+  }
+
+  async function refreshMultiplayerAvailability() {
+    if (mode !== "friends" || activeRoom) return false;
+    const available = await checkMultiplayerBackend();
+    if (available) {
+      createRoomBtn.disabled = false;
+      joinRoomBtn.disabled = false;
+      if (friendsSetupMessage.classList.contains("error")) {
+        setSetupMessage("");
+      }
+    } else {
+      setSetupMessage(
+        "Multiplayer server not detected. Start the app with `node server.js` to compete with friends.",
+        "error"
+      );
+    }
+    return available;
   }
 
   function saveRoomSession(code, playerId, name) {
@@ -657,15 +685,53 @@
       roomEventSource.close();
       roomEventSource = null;
     }
+    if (roomPollIntervalId !== null) {
+      clearInterval(roomPollIntervalId);
+      roomPollIntervalId = null;
+    }
+    roomPollInFlight = false;
+  }
+
+  async function pollRoomStateOnce(code, playerId) {
+    if (roomPollInFlight || !activeRoom || activeRoom.code !== code || myPlayerId !== playerId) return;
+    roomPollInFlight = true;
+    try {
+      const url = `/api/rooms/${encodeURIComponent(code)}/state?playerId=${encodeURIComponent(playerId)}`;
+      const data = await apiRequest(url, { cache: "no-store" });
+      if (data && data.room && activeRoom && activeRoom.code === code) {
+        applyRoomState(data.room);
+      }
+    } catch (_err) {
+      if (activeRoom && mode === "friends") {
+        roomStatusPill.textContent = "Reconnecting…";
+      }
+    } finally {
+      roomPollInFlight = false;
+    }
+  }
+
+  function startRoomPolling(code, playerId) {
+    closeRoomStream();
+    roomPollIntervalId = setInterval(() => {
+      pollRoomStateOnce(code, playerId);
+    }, 900);
   }
 
   function connectRoomStream(code, playerId) {
     closeRoomStream();
+
+    if (roomTransport === "poll" || typeof EventSource === "undefined") {
+      startRoomPolling(code, playerId);
+      return;
+    }
+
     const url = `/api/rooms/${encodeURIComponent(code)}/events?playerId=${encodeURIComponent(playerId)}`;
     const es = new EventSource(url);
     roomEventSource = es;
+    let sseErrorCount = 0;
 
     es.addEventListener("state", (event) => {
+      sseErrorCount = 0;
       try {
         const roomData = JSON.parse(event.data);
         applyRoomState(roomData);
@@ -675,8 +741,13 @@
     });
 
     es.onerror = () => {
+      sseErrorCount += 1;
       if (activeRoom && mode === "friends") {
         roomStatusPill.textContent = "Reconnecting…";
+      }
+      if (sseErrorCount >= 3 && activeRoom && activeRoom.code === code) {
+        // Gracefully fall back to polling if SSE is blocked or unsupported
+        startRoomPolling(code, playerId);
       }
     };
   }
@@ -1172,6 +1243,8 @@
   }
 
   async function handleCreateRoom() {
+    if (!(await refreshMultiplayerAvailability())) return;
+
     const name = playerNameInput.value.trim();
     if (!name) {
       setSetupMessage("Please enter your display name first.", "warning");
@@ -1209,6 +1282,8 @@
   }
 
   async function joinRoomByCode(code, name, existingPlayerId = null) {
+    if (!(await refreshMultiplayerAvailability())) return false;
+
     const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     const cleanName = name.trim();
 
@@ -1363,7 +1438,12 @@
    * ------------------------------------------------------------------------ */
 
   async function setMode(nextMode) {
-    if (nextMode === mode) return;
+    if (nextMode === mode) {
+      if (mode === "friends" && !activeRoom) {
+        await refreshMultiplayerAvailability();
+      }
+      return;
+    }
 
     if (mode === "friends" && activeRoom) {
       await leaveActiveRoom(true);
@@ -1407,20 +1487,11 @@
       boardDifficultyBadge.classList.add("hidden");
       setInputEnabled(false);
 
-      const available = await checkMultiplayerBackend();
-      if (!available) {
-        setSetupMessage(
-          "Multiplayer server not detected. Start the app with `node server.js` to compete with friends.",
-          "error"
-        );
-        createRoomBtn.disabled = true;
-        joinRoomBtn.disabled = true;
-      } else {
-        createRoomBtn.disabled = false;
-        joinRoomBtn.disabled = false;
-        if (!activeRoom && !playerNameInput.value.trim()) {
-          playerNameInput.focus();
-        }
+      createRoomBtn.disabled = false;
+      joinRoomBtn.disabled = false;
+      const available = await refreshMultiplayerAvailability();
+      if (available && !activeRoom && !playerNameInput.value.trim()) {
+        playerNameInput.focus();
       }
     } else {
       friendsSetupPanel.classList.add("hidden");
@@ -1527,6 +1598,9 @@
         updateScoreDisplay();
         renderFoundWords();
         setFeedback(result.message || "Word could not be recorded.", "warning");
+      }
+      if (result.room) {
+        applyRoomState(result.room);
       }
     } catch (err) {
       foundWordSet.delete(word);
@@ -1709,6 +1783,11 @@
     window.addEventListener("resize", () => {
       if (activeHighlightPath) {
         drawPathLine(activeHighlightPath);
+      }
+    });
+    window.addEventListener("focus", () => {
+      if (mode === "friends" && !activeRoom) {
+        refreshMultiplayerAvailability();
       }
     });
 

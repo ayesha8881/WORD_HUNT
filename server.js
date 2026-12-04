@@ -19,7 +19,7 @@ const WordHuntSolver = require("./solver.js");
 
 const ROOT_DIR = __dirname;
 const DEFAULT_PORT = Number(process.env.PORT) || 8000;
-const HOST = process.env.HOST || "0.0.0.0";
+const HOST = process.env.HOST || "";
 
 const ALLOWED_DIFFICULTIES = new Set(["easy", "medium", "hard"]);
 const ALLOWED_DURATIONS = new Set([60, 120, 180, 240, 300]);
@@ -425,6 +425,8 @@ async function handleApiRequest(req, res, parsedUrl) {
       ok: true,
       dictionarySize,
       activeRooms: rooms.size,
+      transport: "sse",
+      storage: "memory",
       serverNow: Date.now()
     });
     return;
@@ -503,6 +505,18 @@ async function handleApiRequest(req, res, parsedUrl) {
 
   if (!room) {
     sendJson(res, 404, { error: `Room "${code}" was not found. Check the code or create a new room.` });
+    return;
+  }
+
+  // Polling state snapshot: GET /api/rooms/:code/state?playerId=...
+  if (req.method === "GET" && action === "state") {
+    const playerId = parsedUrl.searchParams.get("playerId") || "";
+    const player = room.players.get(playerId);
+    if (!player) {
+      sendJson(res, 404, { error: "Player is not in this room." });
+      return;
+    }
+    sendJson(res, 200, { room: serializeRoom(room, playerId) });
     return;
   }
 
@@ -826,8 +840,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(DEFAULT_PORT, HOST, () => {
+const onListening = () => {
   console.log(
     `Word Hunt server ready (loaded ${dictionarySize.toLocaleString()} words) -> http://localhost:${DEFAULT_PORT}`
   );
-});
+};
+
+if (HOST) {
+  server.listen(DEFAULT_PORT, HOST, onListening);
+} else {
+  server.listen(DEFAULT_PORT, onListening);
+}
