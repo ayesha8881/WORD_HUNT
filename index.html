@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Hunt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <h1>Word Hunt</h1>
+        <p class="subtitle">Find words. Follow the route.</p>
+      </div>
+      <div class="header-tools">
+        <div class="theme-control">
+          <span id="theme-label" class="theme-label">Appearance</span>
+          <div class="theme-options" role="group" aria-labelledby="theme-label">
+            <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="true">Light</button>
+            <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status banners for loading and fetch errors -->
+      <div id="status-banner" class="status-banner loading" role="status" aria-live="polite">
+        Loading word list and preparing solver&hellip;
+      </div>
+    </header>
+
+    <!-- Top controls: mode switcher, difficulty picker, New Game, Give Up -->
+    <section class="controls-card" aria-label="Game controls">
+      <div class="controls-left">
+        <div class="mode-group" role="group" aria-label="Game mode">
+          <span class="control-label">Mode</span>
+          <div class="mode-buttons">
+            <button type="button" class="mode-btn active" data-mode="solo" aria-pressed="true">Solo</button>
+            <button type="button" class="mode-btn" data-mode="friends" aria-pressed="false">With Friends</button>
+          </div>
+        </div>
+
+        <div id="solo-difficulty-group" class="difficulty-group" role="group" aria-label="Select difficulty">
+          <span class="control-label">Difficulty</span>
+          <div class="difficulty-buttons">
+            <button type="button" class="diff-btn active" data-difficulty="easy" aria-pressed="true">Easy</button>
+            <button type="button" class="diff-btn" data-difficulty="medium" aria-pressed="false">Medium</button>
+            <button type="button" class="diff-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
+          </div>
+        </div>
+
+        <div id="solo-timer-group" class="timer-group" role="group" aria-label="Select solo timer">
+          <span class="control-label">Timer</span>
+          <div class="timer-buttons">
+            <button type="button" class="solo-time-btn" data-duration="60" aria-pressed="false">1 min</button>
+            <button type="button" class="solo-time-btn" data-duration="120" aria-pressed="false">2 min</button>
+            <button type="button" class="solo-time-btn active" data-duration="180" aria-pressed="true">3 min</button>
+            <button type="button" class="solo-time-btn" data-duration="240" aria-pressed="false">4 min</button>
+            <button type="button" class="solo-time-btn" data-duration="300" aria-pressed="false">5 min</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="solo-action-buttons" class="action-buttons">
+        <button type="button" id="new-game-btn" class="btn btn-primary" disabled>New Game</button>
+        <button type="button" id="give-up-btn" class="btn btn-danger" disabled>Give Up</button>
+      </div>
+    </section>
+
+    <!-- Compete with Friends — View 1: Create or Join a Room -->
+    <section id="friends-setup-panel" class="friends-view hidden" aria-label="Compete with friends">
+      <div class="friends-view-header">
+        <div>
+          <h2 class="friends-view-title">Compete with Friends</h2>
+          <p class="friends-view-subtitle">Create a room or join with a 4-character code. Everyone plays the exact same board on one shared timer.</p>
+        </div>
+        <button type="button" id="back-to-solo-btn" class="btn btn-secondary btn-compact">&larr; Back to Solo</button>
+      </div>
+
+      <div class="friends-panel">
+        <div class="friends-identity">
+          <label for="player-name-input" class="control-label">Your Name</label>
+          <input
+            type="text"
+            id="player-name-input"
+            class="room-input"
+            placeholder="Enter your display name"
+            maxlength="20"
+            autocomplete="nickname"
+          >
+        </div>
+
+        <div class="friends-actions-grid">
+          <div class="friends-card">
+            <h3 class="friends-card-title">Create a Room</h3>
+            <p class="friends-card-copy">Pick your difficulty and timer, then invite friends into your lobby.</p>
+
+            <div class="friends-setting-row">
+              <span class="control-label">Difficulty</span>
+              <div class="room-option-buttons" role="group" aria-label="Room difficulty">
+                <button type="button" class="room-diff-btn active" data-room-difficulty="easy" aria-pressed="true">Easy</button>
+                <button type="button" class="room-diff-btn" data-room-difficulty="medium" aria-pressed="false">Medium</button>
+                <button type="button" class="room-diff-btn" data-room-difficulty="hard" aria-pressed="false">Hard</button>
+              </div>
+            </div>
+
+            <div class="friends-setting-row">
+              <span class="control-label">Timer</span>
+              <div class="room-option-buttons" role="group" aria-label="Round timer">
+                <button type="button" class="room-time-btn" data-duration="60" aria-pressed="false">1 min</button>
+                <button type="button" class="room-time-btn" data-duration="120" aria-pressed="false">2 min</button>
+                <button type="button" class="room-time-btn active" data-duration="180" aria-pressed="true">3 min</button>
+                <button type="button" class="room-time-btn" data-duration="240" aria-pressed="false">4 min</button>
+                <button type="button" class="room-time-btn" data-duration="300" aria-pressed="false">5 min</button>
+              </div>
+            </div>
+
+            <button type="button" id="create-room-btn" class="btn btn-primary">Create Room</button>
+          </div>
+
+          <form id="join-room-form" class="friends-card" autocomplete="off">
+            <h3 class="friends-card-title">Join a Room</h3>
+            <p class="friends-card-copy">Have a code from a friend? Enter it below to join their lobby right away.</p>
+
+            <div class="join-code-row">
+              <label for="room-code-input" class="sr-only">Room code</label>
+              <input
+                type="text"
+                id="room-code-input"
+                class="room-input room-code-input"
+                placeholder="e.g. K7MP"
+                maxlength="4"
+                autocapitalize="characters"
+                autocorrect="off"
+                spellcheck="false"
+              >
+              <button type="submit" id="join-room-btn" class="btn btn-primary">Join Room</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="friends-setup-message" class="feedback-message" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Compete with Friends — View 2: Waiting Lobby before Start -->
+    <section id="friends-lobby-panel" class="friends-view hidden" aria-label="Room lobby">
+      <div class="friends-view-header">
+        <div>
+          <p class="control-label">Room Lobby</p>
+          <h2 class="friends-view-title">Invite Friends &amp; Get Ready</h2>
+        </div>
+        <button type="button" id="lobby-leave-btn" class="btn btn-danger btn-compact">Leave Room</button>
+      </div>
+
+      <div class="lobby-code-banner">
+        <div class="lobby-code-block">
+          <span class="control-label">Room Code</span>
+          <strong id="lobby-code-display" class="lobby-code-large">----</strong>
+        </div>
+        <p class="lobby-code-help">Share this code or invite link so another player can join your room.</p>
+        <div class="lobby-code-actions">
+          <button type="button" id="lobby-copy-code-btn" class="btn btn-secondary">Copy Code</button>
+          <button type="button" id="lobby-copy-link-btn" class="btn btn-primary">Copy Invite Link</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <div class="lobby-card">
+          <div class="panel-header">
+            <h3>Players in Room</h3>
+            <span id="lobby-player-count" class="badge">1 player</span>
+          </div>
+          <ol id="lobby-players-list" class="lobby-players-list"></ol>
+          <p id="lobby-wait-banner" class="lobby-wait-banner" role="status" aria-live="polite">
+            Waiting for another player to join&hellip;
+          </p>
+        </div>
+
+        <div class="lobby-card">
+          <div class="panel-header">
+            <h3>Match Settings</h3>
+            <span id="lobby-host-note" class="badge">Host controls</span>
+          </div>
+
+          <div class="friends-setting-row">
+            <span class="control-label">Difficulty</span>
+            <div class="room-option-buttons" role="group" aria-label="Lobby difficulty setting">
+              <button type="button" class="lobby-diff-btn" data-lobby-difficulty="easy" aria-pressed="false">Easy</button>
+              <button type="button" class="lobby-diff-btn" data-lobby-difficulty="medium" aria-pressed="false">Medium</button>
+              <button type="button" class="lobby-diff-btn" data-lobby-difficulty="hard" aria-pressed="false">Hard</button>
+            </div>
+          </div>
+
+          <div class="friends-setting-row">
+            <span class="control-label">Timer</span>
+            <div class="room-option-buttons" role="group" aria-label="Lobby timer setting">
+              <button type="button" class="lobby-time-btn" data-lobby-duration="60" aria-pressed="false">1 min</button>
+              <button type="button" class="lobby-time-btn" data-lobby-duration="120" aria-pressed="false">2 min</button>
+              <button type="button" class="lobby-time-btn" data-lobby-duration="180" aria-pressed="false">3 min</button>
+              <button type="button" class="lobby-time-btn" data-lobby-duration="240" aria-pressed="false">4 min</button>
+              <button type="button" class="lobby-time-btn" data-lobby-duration="300" aria-pressed="false">5 min</button>
+            </div>
+          </div>
+
+          <div class="lobby-start-area">
+            <p id="lobby-role-hint" class="room-meta-text"></p>
+            <button type="button" id="lobby-start-btn" class="btn btn-primary btn-start-large hidden">Start Game</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compete with Friends — View 3: Active Match Room Bar -->
+    <section id="friends-room-bar" class="room-bar hidden" aria-label="Multiplayer room controls">
+      <div class="room-bar-top">
+        <div class="room-identity">
+          <span class="control-label">Room</span>
+          <strong id="room-code-display" class="room-code-badge">----</strong>
+          <span id="room-status-pill" class="badge">Live</span>
+          <span id="room-player-count" class="room-meta-text">1 player</span>
+        </div>
+
+        <div class="room-share-actions">
+          <button type="button" id="copy-code-btn" class="btn btn-secondary btn-compact">Copy Code</button>
+          <button type="button" id="copy-link-btn" class="btn btn-secondary btn-compact">Copy Invite Link</button>
+          <button type="button" id="leave-room-btn" class="btn btn-danger btn-compact">Leave Room</button>
+        </div>
+      </div>
+
+      <div class="room-bar-bottom">
+        <div class="room-live-settings">
+          <div class="room-setting-inline" role="group" aria-label="Room difficulty setting">
+            <span class="control-label">Difficulty</span>
+            <div class="room-option-buttons">
+              <button type="button" class="match-diff-btn" data-lobby-difficulty="easy" aria-pressed="false">Easy</button>
+              <button type="button" class="match-diff-btn" data-lobby-difficulty="medium" aria-pressed="false">Medium</button>
+              <button type="button" class="match-diff-btn" data-lobby-difficulty="hard" aria-pressed="false">Hard</button>
+            </div>
+          </div>
+
+          <div class="room-setting-inline" role="group" aria-label="Room timer setting">
+            <span class="control-label">Timer</span>
+            <div class="room-option-buttons">
+              <button type="button" class="match-time-btn" data-lobby-duration="60" aria-pressed="false">1m</button>
+              <button type="button" class="match-time-btn" data-lobby-duration="120" aria-pressed="false">2m</button>
+              <button type="button" class="match-time-btn" data-lobby-duration="180" aria-pressed="false">3m</button>
+              <button type="button" class="match-time-btn" data-lobby-duration="240" aria-pressed="false">4m</button>
+              <button type="button" class="match-time-btn" data-lobby-duration="300" aria-pressed="false">5m</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="room-round-actions">
+          <span id="room-role-hint" class="room-meta-text"></span>
+          <button type="button" id="room-start-btn" class="btn btn-primary hidden">Play Next Round</button>
+          <button type="button" id="room-finish-btn" class="btn btn-danger hidden">Finish Early</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Playable Game Arena (hidden while in Friends setup or Friends waiting lobby) -->
+    <div id="game-arena" class="game-arena">
+      <!-- Scoreboard: Timer, Score, Found count -->
+      <section class="stats-bar" aria-label="Game stats">
+      <div class="stat-box timer-box">
+        <span class="stat-label">Time</span>
+        <span id="timer-display" class="stat-value">3:00</span>
+      </div>
+      <div class="stat-box score-box">
+        <span class="stat-label">Score</span>
+        <span id="score-display" class="stat-value">0</span>
+      </div>
+      <div class="stat-box count-box">
+        <span class="stat-label">Words</span>
+        <span id="found-count-display" class="stat-value">0</span>
+      </div>
+    </section>
+
+    <!-- Main play area: 4x4 Board + Input/Found panel -->
+    <div class="game-layout">
+      <section class="board-section" aria-label="Letter grid">
+        <div class="board-heading">
+          <span>Letter board · 4 × 4</span>
+          <span class="board-prompt">Find a route</span>
+        </div>
+        <div class="board-wrapper">
+          <div class="board-grid-container">
+            <div id="board-grid" class="board-grid" role="list" aria-label="4 by 4 letter grid">
+              <!-- 16 letter tiles are rendered here by game.js (starting with the sample board) -->
+            </div>
+            <svg id="path-svg" class="path-svg" aria-hidden="true"></svg>
+            <div id="board-overlay" class="board-overlay hidden" role="status" aria-live="assertive">
+              <div class="board-overlay-inner">
+                <p id="board-overlay-kicker" class="board-overlay-kicker"></p>
+                <p id="board-overlay-title" class="board-overlay-title"></p>
+                <p id="board-overlay-sub" class="board-overlay-sub"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p id="path-hint" class="path-hint" role="status" aria-live="polite">
+          Pick a difficulty and click <strong>New Game</strong> to start.
+        </p>
+      </section>
+
+      <section class="play-panel" aria-label="Word entry and found words">
+        <h2 class="entry-title">Enter a word</h2>
+        <form id="word-form" class="word-form" autocomplete="off">
+          <label for="word-input" class="sr-only">Enter a word</label>
+          <input
+            type="text"
+            id="word-input"
+            class="word-input"
+            placeholder="Type a word and press Enter"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            disabled
+          >
+          <button type="submit" id="submit-word-btn" class="btn btn-submit" disabled>Add</button>
+        </form>
+
+        <div id="feedback-message" class="feedback-message" role="status" aria-live="polite"></div>
+
+        <!-- Live Room Leaderboard (visible in With Friends mode when in a room) -->
+        <div id="room-leaderboard-section" class="leaderboard-section hidden" aria-label="Room standings">
+          <div class="panel-header">
+            <h2>Room Standings</h2>
+            <span id="room-round-badge" class="badge">Lobby</span>
+          </div>
+          <ol id="room-leaderboard-list" class="leaderboard-list"></ol>
+        </div>
+
+        <div class="found-section">
+          <div class="panel-header">
+            <h2>Found Words</h2>
+            <span id="board-difficulty-badge" class="badge hidden"></span>
+          </div>
+          <ul id="found-words-list" class="found-words-list">
+            <li class="empty-note">No words found yet.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+    </div>
+
+    <!-- Results section shown when time ends or on Give Up -->
+    <section id="results-section" class="results-section hidden" aria-label="Game results">
+      <!-- Multiplayer Final Standings (only shown in With Friends mode) -->
+      <div id="room-podium" class="room-podium hidden" aria-label="Final round standings">
+        <div class="room-podium-header">
+          <div>
+            <p class="control-label">Final Standings</p>
+            <h2 id="room-winner-headline" class="room-winner-headline"></h2>
+          </div>
+          <button type="button" id="podium-rematch-btn" class="btn btn-primary hidden">Play Next Round</button>
+        </div>
+        <div id="room-standings-table" class="room-standings-table"></div>
+      </div>
+
+      <div class="results-header">
+        <div>
+          <h2 id="results-title">Round Complete!</h2>
+          <p id="results-summary" class="results-summary"></p>
+        </div>
+        <p class="results-instruction">Click any word below to highlight its path on the grid.</p>
+      </div>
+      <div id="results-filters" class="results-filters hidden" role="group" aria-label="Filter round words">
+        <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="filter-btn" data-filter="you" aria-pressed="false">You Found</button>
+        <button type="button" class="filter-btn" data-filter="others" aria-pressed="false">Friends Found</button>
+        <button type="button" class="filter-btn" data-filter="missed" aria-pressed="false">Missed by All</button>
+      </div>
+      <div id="results-list" class="results-list"></div>
+    </section>
+  </main>
+
+  <script src="solver.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

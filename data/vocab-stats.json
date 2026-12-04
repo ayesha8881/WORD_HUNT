@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "wordnet-wordfreq-pipeline",
+  "minWordLength": 3,
+  "baseEnableCount": 172727,
+  "wordnetValidatedCount": 103682,
+  "rejectedByLinguisticFilter": 69045,
+  "totalUniqueWords": 53922,
+  "lexiconBytes": 347398,
+  "rawWordsTxtBytes": 1743363,
+  "tiers": {
+    "easy": {
+      "id": 1,
+      "label": "Easy",
+      "description": "Everyday, frequently used English vocabulary",
+      "minZipf": 3.5,
+      "minBoardWords": 45,
+      "wordCount": 12255
+    },
+    "medium": {
+      "id": 2,
+      "label": "Medium",
+      "description": "Expanded, familiar and moderately uncommon English vocabulary",
+      "minZipf": 2.6,
+      "minBoardWords": 65,
+      "wordCount": 31912
+    },
+    "hard": {
+      "id": 3,
+      "label": "Hard",
+      "description": "Advanced and less frequently used legitimate English vocabulary",
+      "minZipf": 1.8,
+      "minBoardWords": 80,
+      "wordCount": 53922
+    }
+  }
+}

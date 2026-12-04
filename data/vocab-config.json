@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "minWordLength": 3,
+  "sources": {
+    "baseLexicon": "words.txt",
+    "connectives": "/usr/share/dict/connectives",
+    "wordnet": "nltk.corpus.wordnet",
+    "frequency": "wordfreq (en, Zipf scale)"
+  },
+  "tiers": {
+    "easy": {
+      "id": 1,
+      "label": "Easy",
+      "description": "Everyday, frequently used English vocabulary",
+      "minZipf": 3.5,
+      "demoteProperHomographsWithoutSemCor": true,
+      "minBoardWords": 45
+    },
+    "medium": {
+      "id": 2,
+      "label": "Medium",
+      "description": "Expanded, familiar and moderately uncommon English vocabulary",
+      "minZipf": 2.6,
+      "demoteProperHomographsWithoutSemCor": false,
+      "minBoardWords": 65
+    },
+    "hard": {
+      "id": 3,
+      "label": "Hard",
+      "description": "Advanced and less frequently used legitimate English vocabulary",
+      "minZipf": 1.8,
+      "demoteProperHomographsWithoutSemCor": false,
+      "minBoardWords": 80
+    }
+  }
+}
